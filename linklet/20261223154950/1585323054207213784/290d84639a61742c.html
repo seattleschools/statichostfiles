@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>brew</title>
+
+  <style>
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #101115;
+    }
+
+    #brew {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #101115;
+    }
+  </style>
+</head>
+
+<body>
+  <iframe id="brew" title="brew" allowfullscreen></iframe>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SOURCE =
+        "https://raw.githubusercontent.com/obamamegagon/brewos/main/brew-loader.html";
+
+      const CACHE_KEY = "brew-updater-cache:" + SOURCE;
+      const CHECK_INTERVAL = 60_000;
+      const REQUEST_TIMEOUT = 20_000;
+
+      const frame = document.getElementById("brew");
+
+      let currentSource = null;
+      let checking = false;
+
+      function display(source) {
+        const page = new DOMParser().parseFromString(
+          source,
+          "text/html"
+        );
+
+        // Resolve relative URLs against the original remote file.
+        let base = page.querySelector("base[href]");
+
+        if (base) {
+          base.setAttribute(
+            "href",
+            new URL(base.getAttribute("href"), SOURCE).href
+          );
+        } else {
+          base = page.createElement("base");
+          base.href = new URL(".", SOURCE).href;
+          page.head.prepend(base);
+        }
+
+        frame.srcdoc =
+          "<!doctype html>\n" + page.documentElement.outerHTML;
+
+        currentSource = source;
+      }
+
+      function restoreCache() {
+        try {
+          const cached = localStorage.getItem(CACHE_KEY);
+
+          if (cached && cached.trim()) {
+            display(cached);
+          }
+        } catch (error) {
+          console.warn("Could not restore cached brew:", error);
+        }
+      }
+
+      function saveCache(source) {
+        try {
+          localStorage.setItem(CACHE_KEY, source);
+        } catch (error) {
+          // Continue working if storage is blocked or full.
+          console.warn("Could not cache brew:", error);
+        }
+      }
+
+      async function checkForUpdates() {
+        if (checking) return;
+        checking = true;
+
+        const controller = new AbortController();
+        const timeout = setTimeout(
+          () => controller.abort(),
+          REQUEST_TIMEOUT
+        );
+
+        try {
+          const response = await fetch(SOURCE, {
+            cache: "no-store",
+            credentials: "omit",
+            signal: controller.signal
+          });
+
+          if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+          }
+
+          const source = await response.text();
+
+          if (!source.trim()) {
+            throw new Error("Received an empty file.");
+          }
+
+          // Only reload the app when the full source changes.
+          if (source !== currentSource) {
+            display(source);
+            saveCache(source);
+          }
+        } catch (error) {
+          // Keep the current app visible and retry next time.
+          console.warn("Brew update check failed:", error);
+        } finally {
+          clearTimeout(timeout);
+          checking = false;
+        }
+      }
+
+      window.addEventListener("online", checkForUpdates);
+
+      restoreCache();
+      checkForUpdates();
+      setInterval(checkForUpdates, CHECK_INTERVAL);
+    })();
+  </script>
+</body>
+</html>
