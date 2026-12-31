@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="100vw" height="100vh" style="display:block;margin:0;padding:0;background:#080808;">
+  <foreignObject id="fo" x="0" y="0" width="100vw" height="100vh"></foreignObject>
+  <script type="text/javascript"><![CDATA[
+    (function () {
+      const NS = 'http://www.w3.org/' + '1999/xhtml';
+      const H = 'https://';
+      const SOURCES = [
+        ['rift.elit3bot.com', H + 'https://elit3bot.com', H + 'https://elit3bot.com'],
+        ['rift-cdn', H + 'rift-cdn.jim556104.workers.dev/', H + 'rift-cdn.jim556104.workers.dev/assets/w.svg'],
+        ['R2 mirror', H + 'pub-e01be1bd9bec4c3cb2d91c5c79c64483.r2.dev/index.html', H + 'pub-e01be1bd9bec4c3cb2d91c5c79c64483.r2.dev/assets/w.svg'],
+        ['Tigris mirror', H + 'rifty-school-files.t3.tigrisblob.io/index.html', H + 'rifty-school-files.t3.tigrisblob.io/assets/w.svg']
+      ];
+
+      function el(tag, attrs, text) {
+        const node = document.createElementNS(NS, tag);
+        if (attrs) {
+          for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+        }
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      const html = el('html', { lang: 'en' });
+      const head = el('head');
+      head.appendChild(el('meta', { charset: 'utf-8' }));
+      head.appendChild(el('meta', { name: 'viewport', content: 'width=device-width, initial-scale=1' }));
+      head.appendChild(el('meta', { name: 'referrer', content: 'no-referrer' }));
+      head.appendChild(el('title', null, 'Burger King'));
+      head.appendChild(el('link', { rel: 'icon', href: H + 'https://google.com' }));
+      head.appendChild(el('style', null, `
+        html, body { margin:0; padding:0; width:100vw; height:100vh; overflow:hidden; background:#080808; color:#eee; font:14px system-ui,sans-serif; }
+        iframe { position:fixed; inset:0; width:100vw; height:100vh; border:0; display:block; }
+        button, a { font:inherit; }
+        button { cursor:pointer; }
+        #notice { position:fixed; inset:0; z-index:2; background:#080808e8; overflow:auto; }
+        #notice > div { max-width:430px; margin:15vh auto; padding:24px; line-height:1.6; }
+        #notice a { color:#a9ccff; }
+        #notice button { margin-right:12px; padding:8px 14px; }
+        #status { opacity:.55; font-size:12px; margin-top:14px; }
+        [hidden] { display:none !important; }
+      `));
+
+      const body = el('body');
+      const frame = el('iframe', {
+        id: 'site',
+        title: 'Rift',
+        referrerpolicy: 'no-referrer',
+        allow: 'autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-read; clipboard-write; camera; microphone; display-capture; gamepad; web-share',
+        allowfullscreen: 'allowfullscreen',
+        hidden: 'hidden'
+      });
+
+      const notice = el('section', { id: 'notice', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'heading' });
+      const box = el('div');
+      const heading = el('h1', { id: 'heading' }, 'Connecting…');
+      const statusEl = el('p', { id: 'status' }, 'Finding the fastest mirror…');
+      const failtext = el('p', { id: 'failtext', hidden: 'hidden' }, 'This file opens the full, current site, including its browser, AI, and games. It needs an internet connection.');
+      const actions = el('p', { id: 'actions', hidden: 'hidden' });
+      const retryBtn = el('button', { id: 'retry', type: 'button' }, 'Retry');
+      const linksEl = el('p', { id: 'links', hidden: 'hidden' });
+
+      actions.appendChild(retryBtn);
+      box.append(heading, statusEl, failtext, actions, linksEl);
+      notice.appendChild(box);
+      body.append(frame, notice);
+      html.append(head, body);
+      document.getElementById('fo').appendChild(html);
+
+      let settleTimer = 0;
+
+      function showNotice(open) {
+        if (open) notice.removeAttribute('hidden');
+        else notice.setAttribute('hidden', 'hidden');
+      }
+
+      function probe(index) {
+        return new Promise(resolve => {
+          const img = new Image();
+          const timer = setTimeout(() => { img.src = ''; resolve(false); }, 6000);
+          img.onload = () => { clearTimeout(timer); resolve(true); };
+          img.onerror = () => { clearTimeout(timer); resolve(false); };
+          img.src = SOURCES[index][2] + '?t=' + Date.now();
+        });
+      }
+
+      function failAll() {
+        clearTimeout(settleTimer);
+        heading.textContent = 'Unable to connect';
+        statusEl.setAttribute('hidden', 'hidden');
+        failtext.removeAttribute('hidden');
+        actions.removeAttribute('hidden');
+        linksEl.textContent = '';
+        SOURCES.forEach((s, i) => {
+          if (i > 0) linksEl.appendChild(document.createTextNode(' · '));
+          linksEl.appendChild(el('a', { href: s[1], target: '_blank', rel: 'noopener noreferrer' }, s[0]));
+        });
+        linksEl.removeAttribute('hidden');
+      }
+
+      function tryMirror(queue, pos) {
+        if (pos >= queue.length) { failAll(); return; }
+        const idx = queue[pos];
+        statusEl.textContent = (pos === 0 ? 'Loading ' : 'Switching to ') + SOURCES[idx][0] + '…';
+        frame.removeAttribute('hidden');
+        frame.src = SOURCES[idx][1];
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(() => tryMirror(queue, pos + 1), pos === 0 ? 15000 : 12000);
+      }
+
+      async function connect() {
+        clearTimeout(settleTimer);
+        showNotice(true);
+        heading.textContent = 'Connecting…';
+        statusEl.textContent = 'Finding the fastest mirror…';
+        failtext.setAttribute('hidden', 'hidden');
+        actions.setAttribute('hidden', 'hidden');
+        linksEl.setAttribute('hidden', 'hidden');
+        statusEl.removeAttribute('hidden');
+
+        const results = await Promise.all(SOURCES.map((_, i) => probe(i)));
+        const working = results.map((ok, i) => (ok ? i : -1)).filter(i => i !== -1);
+        if (working.length === 0) { failAll(); return; }
+        tryMirror(working, 0);
+      }
+
+      frame.addEventListener('load', () => {
+        if (!frame.src || frame.src === 'about:blank') return;
+        clearTimeout(settleTimer);
+        showNotice(false);
+      });
+
+      retryBtn.addEventListener('click', connect);
+
+      window.addEventListener('message', event => {
+        if (event.source === frame.contentWindow && event.data && event.data.type === 'rift:file-ready') {
+          clearTimeout(settleTimer);
+          showNotice(false);
+        }
+      });
+
+      connect();
+    })();
+  ]]></script>
+</svg>
