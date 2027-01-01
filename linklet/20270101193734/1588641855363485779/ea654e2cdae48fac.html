@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My BYOD</title>
+<link rel="preconnect" href="https://18.191.185.88">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:#141627;color:#eef0ff;font:15px system-ui,sans-serif}
+iframe{width:100%;height:100%;border:0;display:block}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#141627;transition:opacity .2s}
+#load.done{opacity:0;visibility:hidden}
+.spin{width:38px;height:38px;border:4px solid #2c2f52;border-top-color:#7b6cff;border-radius:50%;animation:s .7s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+button{display:none;padding:9px 18px;border:0;border-radius:8px;background:#4b3df5;color:#fff;font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+</style>
+</head>
+<body>
+<iframe id="site" src="https://18.191.185.88/" title="My site" loading="eager" fetchpriority="high" allow="fullscreen; autoplay; gamepad" allowfullscreen></iframe>
+<div id="load">
+  <div class="spin"></div>
+  <p id="msg">Loading your site…</p>
+  <button id="retry" type="button">Try again</button>
+</div>
+<script>
+const site = document.getElementById('site'), load = document.getElementById('load'),
+      msg = document.getElementById('msg'), retry = document.getElementById('retry');
+let timer;
+function wait() {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    msg.textContent = 'This is taking a while. The server may be slow or offline.';
+    retry.style.display = 'block';
+  }, 10000);
+}
+function done() { clearTimeout(timer); load.classList.add('done'); }
+site.addEventListener('load', done);
+retry.onclick = () => {
+  retry.style.display = 'none';
+  msg.textContent = 'Loading your site…';
+  wait();
+  site.src = site.src;
+};
+wait();
+</script>
+</body>
+</html>
